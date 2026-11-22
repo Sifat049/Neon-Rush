@@ -6,7 +6,7 @@ import { getTrackDef } from '../game/tracks/definitions';
 export interface Settings {
   master: number; music: number; sfx: number; engine: number;
   quality: QualityLevel; fps: 30 | 60 | 0; renderScale: number;
-  touch: 'auto' | 'on' | 'off'; touchSize: number; showFps: boolean; shake: boolean; voice: boolean;
+  touch: 'auto' | 'on' | 'off'; touchSize: number; showFps: boolean; shake: boolean; voice: boolean; autoPerf?: boolean; touchLayout?: Record<string, [number, number]>; touchFlip?: boolean; touchOpacity?: number;
 }
 export interface TrackRecord { bestTime?: number; bestLap?: number; bestScore?: number; medal?: string; wins?: number }
 export interface Stats { races: number; wins: number; distance: number; gravSwitches: number; driftTime: number; jumps: number; hits: number; boosts: number }
@@ -24,7 +24,7 @@ export interface SaveData {
 export interface LeaderEntry { name: string; score: number; car: string; date: number }
 
 export const isTouchDevice = () => typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window);
-export const defaultQuality = (): QualityLevel => (isTouchDevice() ? 'MEDIUM' : 'HIGH');
+export const defaultQuality = (): QualityLevel => (isTouchDevice() ? 'LOW' : 'HIGH');
 
 export const defaultSave = (): SaveData => ({
   version: 1,
@@ -37,7 +37,7 @@ export const defaultSave = (): SaveData => ({
   achievements: [],
   settings: {
     master: 0.8, music: 0.5, sfx: 0.8, engine: 0.6,
-    quality: defaultQuality(), fps: 60, renderScale: 1,
+    quality: defaultQuality(), fps: 60, renderScale: 1, autoPerf: true,
     touch: 'auto', touchSize: 1, showFps: false, shake: true, voice: true,
   },
 });
@@ -55,7 +55,8 @@ export function loadSave(): SaveData {
       upgrades: { ...d.upgrades, ...(p.upgrades ?? {}) },
       records: { ...(p.records ?? {}) },
       stats: { ...d.stats, ...(p.stats ?? {}) },
-      settings: { ...d.settings, ...(p.settings ?? {}) },
+      // one-time: phones/tablets saved before the performance fix get the light preset
+      settings: { ...d.settings, ...(p.settings ?? {}), ...(isTouchDevice() && !p.settings?.autoPerf ? { quality: 'LOW' as QualityLevel, renderScale: 1, autoPerf: true } : {}) },
       unlockedCars: p.unlockedCars?.length ? p.unlockedCars : d.unlockedCars,
       unlockedTracks: p.unlockedTracks?.length ? p.unlockedTracks : d.unlockedTracks,
       achievements: p.achievements ?? [],

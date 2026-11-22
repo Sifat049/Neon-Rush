@@ -23,6 +23,7 @@ import { formatTime } from '../game/core/math';
 import { EventLayer } from './EventLayer';
 
 const DT = 1 / 60;
+const isTouch = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false);
 const frameInfo = { speedF: 0, boost: false };
 
 export function RaceWorld({ cfg }: { cfg: QualityCfg }) {
@@ -239,7 +240,7 @@ function RaceRunner({ race, models, particles, vis }: { race: Race; models: CarM
     hudT.current += dt;
     fpsRef.current.n++; fpsRef.current.t += dt;
     if (fpsRef.current.t >= 0.5) { fpsRef.current.v = Math.round(fpsRef.current.n / fpsRef.current.t); fpsRef.current.n = 0; fpsRef.current.t = 0; }
-    if (hudT.current > 0.066 || race.phase !== lastPhase.current) {
+    if (hudT.current > (isTouch ? 0.12 : 0.066) || race.phase !== lastPhase.current) {
       hudT.current = 0; lastPhase.current = race.phase;
       const ch = race.challenge;
       const next = race.gates[ch.nextGate];

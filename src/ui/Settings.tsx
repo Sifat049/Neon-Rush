@@ -1,4 +1,5 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
+import { TouchEditor } from './TouchControls';
 import { useGame } from '../store/gameStore';
 import { NeonButton, Panel, ScreenFrame } from './primitives';
 import type { QualityLevel } from '../game/core/types';
@@ -24,6 +25,7 @@ function Seg<T extends string | number>({ label, value, options, onChange }: { l
 export function SettingsBody({ compact }: { compact?: boolean }): ReactNode {
   const { save, setSettings, resetSave } = useGame();
   const s = save.settings;
+  const [editing, setEditing] = useState(false);
   return (
     <div className={`grid gap-3 ${compact ? '' : 'sm:grid-cols-2'}`}>
       <Panel className="p-4">
@@ -47,7 +49,14 @@ export function SettingsBody({ compact }: { compact?: boolean }): ReactNode {
           <div className="mb-3 font-display text-sm font-bold tracking-[0.25em] text-cyan-200">CONTROLS</div>
           <Seg<string> label="TOUCH CONTROLS" value={s.touch} options={[['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']]} onChange={(v) => setSettings({ touch: v as 'auto' | 'on' | 'off' })} />
           <Slider label="TOUCH BUTTON SIZE" value={s.touchSize} min={0.7} max={1.4} step={0.05} onChange={(v) => setSettings({ touchSize: v })} fmt={(v) => Math.round(v * 100) + '%'} />
+          <Slider label="TOUCH BUTTON OPACITY" value={s.touchOpacity ?? 1} min={0.3} max={1} step={0.05} onChange={(v) => setSettings({ touchOpacity: v })} />
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            <NeonButton size="sm" variant="primary" onClick={() => setEditing(true)}>Move buttons</NeonButton>
+            <NeonButton size="sm" variant={s.touchFlip ? 'primary' : 'ghost'} onClick={() => setSettings({ touchFlip: !s.touchFlip })}>↔ Flip left/right {s.touchFlip ? '(ON)' : ''}</NeonButton>
+            <NeonButton size="sm" onClick={() => setSettings({ touchLayout: {}, touchFlip: false })}>Reset layout</NeonButton>
+          </div>
           <NeonButton size="sm" onClick={toggleFullscreen}>Toggle fullscreen</NeonButton>
+          {editing && <TouchEditor onClose={() => setEditing(false)} />}
         </Panel>
       )}
       {!compact && (

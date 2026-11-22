@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { qualityCfg } from '../game/core/quality';
@@ -24,7 +24,39 @@ function Driver({ fps }: { fps: number }) {
   return null;
 }
 
+/**
+ * Dynamic resolution: watches the real frame rate. If it stays well under the target, it lowers the
+ * render resolution step by step (and finally switches post-processing off). It never raises it again
+ * during a session, so there is no flip-flopping.
+ */
+function AutoPerf({ fps, baseDpr, onNoPost }: { fps: number; baseDpr: number; onNoPost: () => void }) {
+  const setDpr = useThree((s) => s.setDpr);
+  useEffect(() => {
+    const target = fps > 0 ? fps : 60;
+    let frames = 0, t0 = performance.now(), level = 0, raf = 0, warm = 0;
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      if (document.hidden) { frames = 0; t0 = t; return; }
+      frames++;
+      if (t - t0 >= 1500) {
+        const cur = (frames * 1000) / (t - t0);
+        frames = 0; t0 = t;
+        if (warm < 2) { warm++; return; } // ignore the first seconds (shader compile, asset load)
+        if (cur < target * 0.8 && level < 5) {
+          level++;
+          setDpr(Math.max(0.5, baseDpr * Math.pow(0.85, level)));
+          if (level >= 2) onNoPost();
+        }
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [fps, baseDpr, setDpr, onNoPost]);
+  return null;
+}
+
 export function GameCanvas() {
+  const [noPost, setNoPost] = useState(false);
   const screen = useGame((s) => s.screen);
   const raceKey = useGame((s) => s.raceKey);
   const q = useGame((s) => s.save.settings.quality);
@@ -43,10 +75,11 @@ export function GameCanvas() {
       style={{ position: 'absolute', inset: 0 }}
     >
       <Driver fps={fps} />
+      <AutoPerf fps={fps} baseDpr={cfg.dpr} onNoPost={() => setNoPost(true)} />
       <Suspense fallback={null}>
         {screen === 'race' ? <RaceWorld key={raceKey} cfg={cfg} /> : <MenuWorld cfg={cfg} />}
       </Suspense>
-      <Effects cfg={cfg} />
+      <Effects cfg={noPost ? { ...cfg, post: false } : cfg} />
     </Canvas>
   );
 }

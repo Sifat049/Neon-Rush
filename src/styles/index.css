@@ -43,3 +43,8 @@ input[type=range] { accent-color: #22e5ff; touch-action: pan-x; }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 900px) {
   .nr-rotate { display: flex !important; }
 }
+
+/* Phones/tablets: backdrop blur over a live WebGL canvas is very expensive, so turn it off there. */
+@media (pointer: coarse) {
+  [class*="backdrop-blur"], .nr-panel { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
