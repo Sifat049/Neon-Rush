@@ -75,11 +75,12 @@ export function createTrackVisuals(tr: TrackData, cfg: QualityCfg, obstacles: Tr
     surfaceBasis(f, o.surface, nn, rr);
     return { n: nn.clone(), r: rr.clone(), t: f.t.clone(), p: f.p.clone() };
   });
+  const obsM = new THREE.Matrix4();
   const placeObstacle = (i: number, time: number) => {
     const o = obstacles[i], fr = obsFrames[i];
     const x = obstacleX(o, time);
     pp.copy(fr.p).addScaledVector(fr.n, -(tr.W - o.height / 2)).addScaledVector(fr.r, x);
-    obsMesh.setMatrixAt(i, composeBasis(new THREE.Matrix4(), pp, fr.r, fr.n, tt.copy(fr.t), o.hw * 2, o.height, o.hl * 2));
+    obsMesh.setMatrixAt(i, composeBasis(obsM, pp, fr.r, fr.n, tt.copy(fr.t), o.hw * 2, o.height, o.hl * 2));
   };
   obstacles.forEach((o, i) => { placeObstacle(i, 0); obsMesh.setColorAt(i, KIND_COL[o.kind]); });
   if (obsMesh.instanceColor) obsMesh.instanceColor.needsUpdate = true;
@@ -115,7 +116,9 @@ export function createTrackVisuals(tr: TrackData, cfg: QualityCfg, obstacles: Tr
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform vec3 uA; uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; varying vec3 vW;
         void main(){ vec2 p = vW.xz / 36.0; vec2 g = abs(fract(p) - 0.5); float l = smoothstep(0.46, 0.5, max(g.x, g.y));
-        vec3 c = vec3(0.012,0.014,0.04) + uA * l * 0.55; float d = distance(cameraPosition, vW); c = mix(c, uFogColor, smoothstep(uFogNear * 0.3, uFogFar * 0.8, d)); gl_FragColor = vec4(c, 1.0); #include <colorspace_fragment> }`,
+        vec3 c = vec3(0.012,0.014,0.04) + uA * l * 0.55; float d = distance(cameraPosition, vW); c = mix(c, uFogColor, smoothstep(uFogNear * 0.3, uFogFar * 0.8, d)); gl_FragColor = vec4(c, 1.0);
+#include <colorspace_fragment>
+}`,
     }));
     const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(9000, 9000)), gm);
     ground.rotation.x = -Math.PI / 2; ground.position.set(sc.center.x, sc.groundY, sc.center.z);
@@ -131,7 +134,9 @@ export function createTrackVisuals(tr: TrackData, cfg: QualityCfg, obstacles: Tr
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         void main(){ float rip = n(vW.xz * 0.02) * 0.6 + n(vW.xz * 0.2) * 0.25 + sin(vW.x * 0.08 + n(vW.xz * 0.03) * 6.0) * 0.08;
           vec3 c = mix(vec3(0.16,0.09,0.05), vec3(0.42,0.24,0.1), rip); vec2 g = abs(fract(vW.xz / 60.0) - 0.5); c += uA * smoothstep(0.485, 0.5, max(g.x, g.y)) * 0.08;
-          float d = distance(cameraPosition, vW); c = mix(c, uFogColor, smoothstep(uFogNear * 0.3, uFogFar * 0.8, d)); gl_FragColor = vec4(c, 1.0); #include <colorspace_fragment> }`,
+          float d = distance(cameraPosition, vW); c = mix(c, uFogColor, smoothstep(uFogNear * 0.3, uFogFar * 0.8, d)); gl_FragColor = vec4(c, 1.0);
+#include <colorspace_fragment>
+}`,
     }));
     const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(9000, 9000)), sandMat);
     ground.rotation.x = -Math.PI / 2; ground.position.set(sc.center.x, sc.groundY, sc.center.z);
@@ -148,7 +153,9 @@ export function createTrackVisuals(tr: TrackData, cfg: QualityCfg, obstacles: Tr
       const m = keep(new THREE.ShaderMaterial({
         uniforms: { uC: { value: colB }, uD: { value: colC }, uTime: { value: 0 } },
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'uniform vec3 uC; uniform vec3 uD; uniform float uTime; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); vec3 c = mix(uC, uD, 0.5 + 0.5 * sin(uTime)) * (0.5 + f * 3.5); gl_FragColor = vec4(c, 0.5 + f * 0.5); #include <colorspace_fragment> }',
+        fragmentShader: `uniform vec3 uC; uniform vec3 uD; uniform float uTime; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.5); vec3 c = mix(uC, uD, 0.5 + 0.5 * sin(uTime)) * (0.5 + f * 3.5); gl_FragColor = vec4(c, 0.5 + f * 0.5);
+#include <colorspace_fragment>
+}`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
       timeMats.push(m);
@@ -164,7 +171,9 @@ export function createTrackVisuals(tr: TrackData, cfg: QualityCfg, obstacles: Tr
       const pm = keep(new THREE.ShaderMaterial({
         uniforms: { uC: { value: colB } },
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'uniform vec3 uC; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.0); vec3 c = vec3(0.01,0.02,0.05) + uC * f * 1.6; gl_FragColor = vec4(c, 1.0); #include <colorspace_fragment> }',
+        fragmentShader: `uniform vec3 uC; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.0); vec3 c = vec3(0.01,0.02,0.05) + uC * f * 1.6; gl_FragColor = vec4(c, 1.0);
+#include <colorspace_fragment>
+}`,
         fog: false,
       }));
       const planet = new THREE.Mesh(keep(new THREE.SphereGeometry(sc.planet.r, 40, 28)), pm);

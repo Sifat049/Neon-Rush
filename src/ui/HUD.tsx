@@ -17,7 +17,7 @@ function Flash({ n, color }: { n: number; color: string }) {
 
 export function HUD() {
   const h = useHud();
-  const { paused, setPaused, save } = useGame();
+  const { paused, setPaused, save, cycleCamera } = useGame();
   const showFps = save.settings.showFps;
   const challenge = h.mode === 'challenge';
   const ev = h.event;
@@ -34,6 +34,12 @@ export function HUD() {
           <Panel className="px-4 py-2">
             <div className="text-[9px] tracking-[0.3em] text-cyan-100/60">LAP</div>
             <div className="font-display text-2xl font-black text-cyan-100">{Math.min(h.lap, h.laps)}<span className="text-base text-cyan-100/50">/{h.laps}</span></div>
+          </Panel>
+        )}
+        {h.ghost != null && (
+          <Panel className="px-4 py-2">
+            <div className="text-[9px] tracking-[0.3em] text-cyan-100/60">GHOST</div>
+            <div className={`font-display text-xl font-black ${h.ghost <= 0 ? 'text-lime-300' : 'text-red-400'}`}>{h.ghost <= 0 ? '−' : '+'}{Math.abs(h.ghost).toFixed(2)}</div>
           </Panel>
         )}
         {h.mode === 'quick' && (
@@ -55,8 +61,10 @@ export function HUD() {
       </div>
       {/* top-right: pause + gravity */}
       <div className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-3 flex flex-col items-end gap-2">
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           {showFps && <Panel className="px-2 py-1 text-[10px] text-lime-300">{h.fps} FPS</Panel>}
+          <Panel className="flex items-center gap-1.5 px-2.5 py-1.5 font-display text-sm font-black text-amber-200"><span className="inline-block h-3 w-3 rounded-full bg-amber-300 shadow-[0_0_8px_#fbbf24]" />{h.coins}</Panel>
+          <NeonButton size="sm" title="Camera (V)" onClick={cycleCamera}><CamIcon /></NeonButton>
           <NeonButton size="sm" onClick={() => setPaused(!paused)}>❚❚</NeonButton>
         </div>
         <Panel className="flex items-center gap-2 px-3 py-2">
@@ -78,16 +86,18 @@ export function HUD() {
         <div className="h-2.5 w-[min(16rem,40vw)] overflow-hidden rounded-full border border-white/20 bg-black/40">
           <div className="h-full rounded-full transition-[width] duration-100" style={{ width: `${h.boost * 100}%`, background: h.boosting ? 'linear-gradient(90deg,#ff2bd6,#fff)' : 'linear-gradient(90deg,#22e5ff,#8b5cff)', boxShadow: '0 0 12px #22e5ff' }} />
         </div>
-        <div className="text-[9px] tracking-[0.3em] text-cyan-100/60">BOOST</div>
+        <div className={`text-[9px] tracking-[0.3em] ${h.slip ? 'font-black text-lime-300' : h.wheelie > 0.3 ? 'font-black text-amber-300' : 'text-cyan-100/60'}`}>{h.slip ? 'SLIPSTREAM +BOOST' : h.wheelie > 0.3 ? `WHEELIE ${h.wheelie.toFixed(1)} S` : 'BOOST'}</div>
       </div>
       {/* message */}
-      {h.msg && <div key={h.msg.id} className="nr-toast absolute left-1/2 top-[28%] -translate-x-1/2 font-display text-lg font-black tracking-[0.3em] sm:text-2xl" style={{ color: h.msg.kind === 'bad' ? '#ff5a6e' : h.msg.kind === 'good' ? '#b6ff3b' : '#7df3ff', textShadow: '0 0 14px currentColor' }}>{h.msg.text}</div>}
+      {h.msg && <div key={'msg' + h.msg.id} className="nr-toast absolute inset-x-[12%] top-[28%] text-center font-display text-lg font-black tracking-[0.2em] sm:text-2xl [@media(max-height:520px)]:top-[37%] [@media(max-height:520px)]:!text-base" style={{ color: h.msg.kind === 'bad' ? '#ff5a6e' : h.msg.kind === 'good' ? '#b6ff3b' : '#7df3ff', textShadow: '0 0 14px currentColor' }}>{h.msg.text}</div>}
       {/* countdown */}
-      {h.phase === 'countdown' && h.count && <div key={h.count} className="nr-pop absolute inset-0 flex items-center justify-center font-display text-[clamp(5rem,28vh,12rem)] font-black text-white drop-shadow-[0_0_30px_#ff2bd6]">{h.count}</div>}
+      {h.phase === 'countdown' && h.count && <div key={'count' + h.count} className="nr-pop absolute inset-0 flex items-center justify-center font-display text-[clamp(5rem,28vh,12rem)] font-black text-white drop-shadow-[0_0_30px_#ff2bd6]">{h.count}</div>}
       {paused && <PauseMenu />}
     </div>
   );
 }
+
+const CamIcon = () => <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"><rect x="2" y="6" width="13" height="12" rx="2" /><path d="M15 11l7-4v10l-7-4z" /></svg>;
 
 function EventPanel({ ev }: { ev: NonNullable<ReturnType<typeof useHud.getState>['event']> }) {
   const mins = Math.floor(ev.timeLeft / 60), secs = Math.floor(ev.timeLeft % 60);

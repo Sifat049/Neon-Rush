@@ -1,11 +1,11 @@
 import { angDiff, clamp, HALF_PI, mod, rng } from '../core/math';
 import { AIState, Racer, RaceCtx, obstacleX, wrapDelta, MARGIN } from '../physics/racerPhysics';
 
-export interface AIProfile { name: string; carId: string; skill: number; speedScale: number; paint: number }
+export interface AIProfile { name: string; carId: string; /** ridden instead of the car when the player is on a bike */ bikeId: string; skill: number; speedScale: number; paint: number }
 export const AI_PROFILES: AIProfile[] = [
-  { name: 'ZERO-9', carId: 'eclipse', skill: 0.92, speedScale: 0.9, paint: 7 },
-  { name: 'JETT', carId: 'nova', skill: 0.62, speedScale: 0.88, paint: 3 },
-  { name: 'ROOK', carId: 'viper', skill: 0.3, speedScale: 0.82, paint: 2 },
+  { name: 'ZERO-9', carId: 'eclipse', bikeId: 'raptor', skill: 0.92, speedScale: 0.9, paint: 7 },
+  { name: 'JETT', carId: 'nova', bikeId: 'bolt', skill: 0.62, speedScale: 0.88, paint: 3 },
+  { name: 'ROOK', carId: 'viper', bikeId: 'spark', skill: 0.3, speedScale: 0.82, paint: 2 },
 ];
 
 export function createAI(profile: { skill: number; speedScale: number }, seed: number): AIState {

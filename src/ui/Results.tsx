@@ -19,7 +19,7 @@ export function Results() {
           <div className="text-[10px] tracking-[0.3em] text-cyan-100/60">{track.name} · {s.mode.toUpperCase()}</div>
           <div className="nr-title font-display text-4xl font-black tracking-widest">{headline}</div>
           {s.mode !== 'challenge' && !e && <div className="mt-2 font-display text-2xl text-amber-200">{formatTime(s.totalTime)}</div>}
-          {!e && <div className="text-xs tracking-widest text-cyan-100/70">BEST LAP {formatTime(s.bestLap)} {records.lap && <b className="text-lime-300">NEW RECORD!</b>} {records.time && <b className="text-lime-300">TIME RECORD!</b>}</div>}
+          {!e && <div className="text-xs tracking-widest text-cyan-100/70">BEST LAP {formatTime(s.bestLap)} {records.lap && <b className="text-lime-300">NEW RECORD!</b>} {records.time && <b className="text-lime-300">TIME RECORD!</b>} {s.ghostBeaten && <b className="text-lime-300">GHOST BEATEN!</b>}</div>}
           {e && (
             <div className="mt-2">
               <div className="font-display text-2xl text-amber-200">{e.score.toLocaleString()} <span className="text-xs tracking-widest text-cyan-100/60">POINTS {results.records.score && <b className="text-lime-300">NEW BEST!</b>}</span></div>
@@ -46,6 +46,9 @@ export function Results() {
             <div>TOP SPEED<br /><b className="text-sm text-cyan-50">{Math.round(s.topSpeed * 3.6)}</b></div>
             <div>GRAV SWITCHES<br /><b className="text-sm text-cyan-50">{s.gravSwitches}</b></div>
             <div>HITS / FALLS<br /><b className="text-sm text-cyan-50">{s.hits} / {s.falls}</b></div>
+            <div>COINS<br /><b className="text-sm text-amber-200">{s.coins}</b></div>
+            <div>NEAR MISSES<br /><b className="text-sm text-cyan-50">{s.nearMisses}</b></div>
+            {s.bike && <div>WHEELIE<br /><b className="text-sm text-cyan-50">{s.wheelieTime.toFixed(1)} S</b></div>}
           </div>
         </Panel>
         <Panel className="flex flex-col p-5">

@@ -1,7 +1,7 @@
 {
   "name": "neon-rush-gravity-racer",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host",
     "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "apk": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
+    "test": "tsx scripts/sim-test.ts && tsx scripts/events-test.ts && tsx scripts/editor-test.ts && tsx scripts/share-test.ts && tsx scripts/features-test.ts"
   },
   "dependencies": {
     "@capacitor/app": "^6.0.2",

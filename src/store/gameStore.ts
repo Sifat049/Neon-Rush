@@ -1,10 +1,15 @@
 import { create } from 'zustand';
 import type { GameMode } from '../game/core/types';
 import { Race, RaceSummary } from '../game/core/race';
-import { setRace } from '../game/core/session';
+import { getRace, setRace } from '../game/core/session';
+import { setHaptics } from '../game/haptics';
 import { CARS, MAX_UPGRADE, UpgradeKey, effectiveStats, getCar, upgradeCost, PAINTS } from '../game/vehicles/cars';
 import { TRACKS, getTrackDef } from '../game/tracks/definitions';
 import { ACHIEVEMENTS, Rewards, SaveData, Settings, computeRewards, levelInfo, loadSave, persist, persistNow } from './saveData';
+import { applyRace } from './missions';
+import { loadGhost, saveGhost } from '../game/core/ghost';
+import { COIN_VALUE } from '../game/core/coins';
+import type { CameraView } from './saveData';
 import type { WeatherId } from '../game/weather/weather';
 import { audio } from '../game/audio/audio';
 
@@ -53,6 +58,7 @@ interface GameStore {
   setName: (n: string) => void;
   resetSave: () => void;
   toast: (text: string, kind?: Toast['kind']) => void;
+  cycleCamera: () => void;
 }
 
 let toastId = 1;
@@ -73,6 +79,7 @@ export const useGame = create<GameStore>((set, get) => {
       laps: cr?.laps, aiCount: cr ? cr.maxRacers - 1 : undefined, aiDifficulty: cr?.aiDifficulty, startSlot: cr?.startSlot, timeLimit: cr?.timeLimit, paintIndex: save.paint[car.id] ?? car.defaultPaint,
       stats: effectiveStats(car, save.upgrades[car.id]),
     });
+    if (mode === 'trial' && save.settings.ghost) race.ghost = loadGhost(trackId, race.track.length);
     setRace(race);
   };
   return {
@@ -116,6 +123,13 @@ export const useGame = create<GameStore>((set, get) => {
       set((s) => ({ screen: 'race', raceKey: s.raceKey + 1, paused: false, results: null, showSettingsInPause: false }));
     },
     quitRace: () => {
+      // free drive has no finish line, so the coins are paid when leaving
+      const r = getRace();
+      if (r && r.mode === 'free' && r.coinCount > 0) {
+        const c = r.coinCount * COIN_VALUE, n = r.coinCount;
+        updateSave((s) => ({ ...s, credits: s.credits + c, stats: { ...s.stats, coins: s.stats.coins + n } }), true);
+        get().toast(`${n} coins  +${c} credits`, 'good');
+      }
       setRace(null);
       audio.engineStop();
       const back = get().afterRace;
@@ -142,6 +156,12 @@ export const useGame = create<GameStore>((set, get) => {
         const rank = { NONE: 0, BRONZE: 1, SILVER: 2, GOLD: 3 } as Record<string, number>;
         if ((rank[summary.challenge.medal] ?? 0) > (rank[rec.medal ?? 'NONE'] ?? 0)) rec.medal = summary.challenge.medal;
       }
+      // time trial: keep the best run as a ghost
+      const live = getRace();
+      if (summary.mode === 'trial' && live && live.player.finished && !summary.timedOut) {
+        const old = loadGhost(track, live.track.length);
+        if (!old || summary.totalTime < old.time) saveGhost(track, { v: 1, L: live.track.length, time: summary.totalTime, carId: st.save.selectedCar, paint: live.cfg.paintIndex, d: live.ghostRec });
+      }
       // event leaderboards (local top 5 per event + track)
       let leaderboards = st.save.leaderboards;
       let lbList: Results['leaderboard'];
@@ -160,12 +180,16 @@ export const useGame = create<GameStore>((set, get) => {
       const lines = [...base.lines];
       if (flags.time) { lines.push(['New time record', 250]); credits += 250; }
       if (flags.score) { lines.push(['New high score', 150]); credits += 150; }
+      if (summary.ghostBeaten) { lines.push(['Ghost beaten', 200]); credits += 200; }
+      const daily = applyRace(st.save.missions, summary);
+      for (const m of daily.completed) { lines.push([`Daily: ${m.text}`, m.reward]); credits += m.reward; }
       let next: SaveData = {
         ...st.save,
         credits: st.save.credits + credits,
         xp: st.save.xp + base.xp,
         records: { ...st.save.records, [track]: rec },
         leaderboards,
+        missions: daily.state,
         stats: {
           ...st.save.stats,
           races: st.save.stats.races + 1,
@@ -175,6 +199,10 @@ export const useGame = create<GameStore>((set, get) => {
           driftTime: st.save.stats.driftTime + summary.driftTime,
           jumps: st.save.stats.jumps + summary.jumps,
           hits: st.save.stats.hits + summary.hits,
+          coins: st.save.stats.coins + summary.coins,
+          nearMisses: st.save.stats.nearMisses + summary.nearMisses,
+          wheelieTime: st.save.stats.wheelieTime + summary.wheelieTime,
+          bikeWins: st.save.stats.bikeWins + (summary.mode === 'quick' && p === 1 && summary.bike ? 1 : 0),
         },
       };
       const newAch: string[] = [];
@@ -222,11 +250,18 @@ export const useGame = create<GameStore>((set, get) => {
       updateSave((s) => ({ ...s, settings: { ...s.settings, ...p } }));
       const s = get().save.settings;
       audio.setVolumes(s);
+      setHaptics(s.vibrate);
     },
     setName: (name) => updateSave((s) => ({ ...s, name: name.slice(0, 14) || 'PILOT' })),
     resetSave: () => {
       localStorage.removeItem('neonrush.save.v1');
+      try { Object.keys(localStorage).filter((k) => k.startsWith('neonrush.ghost.')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
       set({ save: loadSave() });
+    },
+    cycleCamera: () => {
+      const order: CameraView[] = ['near', 'far', 'hood'];
+      const cur = get().save.settings.camera;
+      get().setSettings({ camera: order[(order.indexOf(cur) + 1) % order.length] });
     },
     toast: (text, kind = 'info') => {
       const id = toastId++;

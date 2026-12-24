@@ -5,6 +5,7 @@ import { emptyInput } from '../core/types';
 import type { TrackData } from '../tracks/trackData';
 import { surfacePose } from '../tracks/trackData';
 import { frameAt, makeFrame } from '../tracks/trackBuilder';
+import { isBike } from '../vehicles/cars';
 
 export const GRAV = 38;
 export const JUMP_V = 14.5;
@@ -28,6 +29,10 @@ export interface Racer {
   lap: number; lapIdx: number; lapStart: number; lapTimes: number[]; bestLap: number; lastCpDist: number; cpCount: number;
   finished: boolean; finishTime: number; place: number;
   input: DriveInput; ai: AIState | null;
+  // vehicle class
+  bike: boolean; halfW: number;
+  wheelie: number; wheelieT: number; wheelieNow: number; // 0..1 front wheel in the air, total seconds, current one
+  slip: number; // 0..1 slipstream behind a rival
   // stats
   gravSwitches: number; jumps: number; hits: number; driftTime: number; surfacesUsed: number; distance: number; falls: number;
   // pose
@@ -65,6 +70,7 @@ export function createRacer(id: number, name: string, isPlayer: boolean, carId: 
     lap: 1, lapIdx: -1, lapStart: 0, lapTimes: [], bestLap: Infinity, lastCpDist: -10, cpCount: 0,
     finished: false, finishTime: 0, place: 0,
     input: emptyInput(), ai: null,
+    bike: isBike(carId), halfW: isBike(carId) ? 0.6 : 1.15, wheelie: 0, wheelieT: 0, wheelieNow: 0, slip: 0,
     gravSwitches: 0, jumps: 0, hits: 0, driftTime: 0, surfacesUsed: 1, distance: 0, falls: 0,
     pos: new THREE.Vector3(), prevPos: new THREE.Vector3(), quat: new THREE.Quaternion(), prevQuat: new THREE.Quaternion(),
     normal: new THREE.Vector3(0, 1, 0), lat: new THREE.Vector3(1, 0, 0), fwd: new THREE.Vector3(0, 0, -1),
@@ -95,7 +101,7 @@ export function placeAt(ctx: RaceCtx, r: Racer, dist: number, x: number, theta: 
 export function respawn(ctx: RaceCtx, r: Racer) {
   const sp = Math.max(r.lastCpDist, r.dist - 3000);
   placeAt(ctx, r, sp, 0, 0);
-  r.speed = 28; r.invuln = 2.2; r.stun = 0; r.boosting = false; r.padBoost = 0;
+  r.speed = 28; r.wheelie = 0; r.wheelieNow = 0; r.slip = 0; r.invuln = 2.2; r.stun = 0; r.boosting = false; r.padBoost = 0;
   r.lapIdx = Math.floor(r.dist / ctx.track.length);
   ctx.events.push({ type: 'respawn', racer: r.id });
 }
@@ -147,7 +153,7 @@ export function stepRacer(ctx: RaceCtx, r: Racer, dt: number, racing: boolean) {
   }
   // ---- longitudinal
   const padOn = r.padBoost > 0;
-  const topMul = Math.max(r.boosting ? 1.4 : 1, padOn ? 1.28 : 1) * (r.stun > 0 ? 0.55 : 1);
+  const topMul = (Math.max(r.boosting ? 1.4 : 1, padOn ? 1.28 : 1) + 0.09 * r.slip) * (r.stun > 0 ? 0.55 : 1);
   const targetTop = r.stats.top * topMul;
   if (inp.throttle > 0) {
     const aMul = (r.boosting ? 2.3 : 1) * (padOn ? 2 : 1);
@@ -170,9 +176,22 @@ export function stepRacer(ctx: RaceCtx, r: Racer, dt: number, racing: boolean) {
   }
   void wasDrift;
 
+  // ---- wheelie (bikes): hold DRIFT without steering. Charges the boost but the bike turns less.
+  const lift = r.bike && inp.drift && !r.drifting && Math.abs(inp.steer) <= 0.25 && r.speed > 18 && r.grounded && !r.transit && r.stun <= 0;
+  if (r.bike) {
+    r.wheelie += ((lift ? 1 : 0) - r.wheelie) * (1 - Math.exp(-(lift ? 5 : 9) * dt));
+    if (lift) {
+      r.wheelieT += dt; r.wheelieNow += dt;
+      r.boostEnergy = Math.min(r.stats.boost, r.boostEnergy + 11 * dt);
+    } else if (r.wheelieNow > 0) {
+      if (r.wheelieNow > 1) ev.push({ type: 'wheelie', racer: r.id, time: r.wheelieNow });
+      r.wheelieNow = 0;
+    }
+  }
+
   // ---- lateral
   const spdF = clamp(r.speed / 22, 0.2, 1);
-  const maxLat = 17 * r.stats.handling * (r.drifting ? 1.4 : 1) * (ctx.grip ?? 1);
+  const maxLat = 17 * r.stats.handling * (r.drifting ? 1.4 : 1) * (1 - 0.35 * r.wheelie) * (ctx.grip ?? 1);
   const steer = inp.steer * (r.stun > 0 ? 0.35 : 1);
   const targetVx = steer * maxLat * spdF;
   const push = -(F.k.x * latx + F.k.y * laty + F.k.z * latz) * r.speed * r.speed * CURVE_FACTOR;
@@ -225,12 +244,12 @@ export function stepRacer(ctx: RaceCtx, r: Racer, dt: number, racing: boolean) {
       if (o.surface !== kNear) continue;
       const d = wrapDelta(o.s - r.s, L);
       if (d > o.hl + 1.9 || d < -(o.hl + 1.9)) continue;
-      if (Math.abs(r.x - obstacleX(o, ctx.time)) > o.hw + 1.15) continue;
+      if (Math.abs(r.x - obstacleX(o, ctx.time)) > o.hw + r.halfW) continue;
       if (r.h > o.height - 0.35) continue;
       r.hits++;
       r.invuln = 1.1; r.stun = 0.7;
       const inten = clamp(r.speed / r.stats.top, 0.2, 1.3);
-      r.speed *= 0.42; r.boosting = false;
+      r.speed *= r.bike ? 0.36 : 0.42; r.boosting = false;
       r.vx = (r.x >= obstacleX(o, ctx.time) ? 1 : -1) * 9;
       ev.push({ type: 'hit', racer: r.id, intensity: inten });
       break;

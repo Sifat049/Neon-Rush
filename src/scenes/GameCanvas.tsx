@@ -6,17 +6,19 @@ import { useGame } from '../store/gameStore';
 import { RaceWorld } from './RaceWorld';
 import { MenuWorld } from './MenuWorld';
 import { Effects } from './Effects';
+import { RefreshMeter, vsyncStep } from '../game/core/pacing';
 
-/** Manual frame driver: gives us an FPS cap (30/60/unlimited) and stops rendering entirely when the tab/app is hidden. */
+/** Manual frame driver: gives us an evenly paced FPS cap (30/60/unlimited) and stops rendering entirely when the tab/app is hidden. */
 function Driver({ fps }: { fps: number }) {
   const advance = useThree((s) => s.advance);
   useEffect(() => {
-    let raf = 0, last = 0;
-    const min = fps > 0 ? 1000 / fps - 1.5 : 0;
+    let raf = 0, n = 0;
+    const meter = new RefreshMeter();
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick);
-      if (document.hidden) { last = t; return; }
-      if (t - last >= min) { last = t; advance(t / 1000); }
+      if (document.hidden) return;
+      meter.push(t);
+      if (++n >= vsyncStep(meter.hz, fps)) { n = 0; advance(t / 1000); }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);

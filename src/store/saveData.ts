@@ -1,15 +1,21 @@
 import type { QualityLevel } from '../game/core/types';
-import { CARS, UpgradeLevels, noUpgrades } from '../game/vehicles/cars';
+import { CARS, FREE_VEHICLES, UpgradeLevels, isBike, noUpgrades } from '../game/vehicles/cars';
+import { COIN_VALUE } from '../game/core/coins';
+import type { MissionState } from './missions';
 import { RaceSummary } from '../game/core/race';
 import { getTrackDef } from '../game/tracks/definitions';
 
+export type CameraView = 'near' | 'far' | 'hood';
 export interface Settings {
   master: number; music: number; sfx: number; engine: number;
   quality: QualityLevel; fps: 30 | 60 | 0; renderScale: number;
   touch: 'auto' | 'on' | 'off'; touchSize: number; showFps: boolean; shake: boolean; voice: boolean; autoPerf?: boolean; touchLayout?: Record<string, [number, number]>; touchFlip?: boolean; touchOpacity?: number;
+  /** touch steering: two buttons, a sliding stick, or tilting the phone */
+  steerMode: 'buttons' | 'stick' | 'tilt'; tiltSens: number; tiltInvert: boolean;
+  autoGas: boolean; vibrate: boolean; ghost: boolean; camera: CameraView;
 }
 export interface TrackRecord { bestTime?: number; bestLap?: number; bestScore?: number; medal?: string; wins?: number }
-export interface Stats { races: number; wins: number; distance: number; gravSwitches: number; driftTime: number; jumps: number; hits: number; boosts: number }
+export interface Stats { races: number; wins: number; distance: number; gravSwitches: number; driftTime: number; jumps: number; hits: number; boosts: number; coins: number; nearMisses: number; wheelieTime: number; bikeWins: number }
 export interface SaveData {
   version: 1;
   name: string; credits: number; xp: number;
@@ -20,6 +26,7 @@ export interface SaveData {
   settings: Settings;
   /** local top-5 lists per event + track, key = `${kind}:${trackId}` */
   leaderboards?: Record<string, LeaderEntry[]>;
+  missions?: MissionState;
 }
 export interface LeaderEntry { name: string; score: number; car: string; date: number }
 
@@ -29,16 +36,17 @@ export const defaultQuality = (): QualityLevel => (isTouchDevice() ? 'LOW' : 'HI
 export const defaultSave = (): SaveData => ({
   version: 1,
   name: 'PILOT', credits: 800, xp: 0,
-  unlockedCars: ['viper'], unlockedTracks: ['neon-city'], selectedCar: 'viper',
+  unlockedCars: [...FREE_VEHICLES], unlockedTracks: ['neon-city'], selectedCar: 'viper',
   paint: Object.fromEntries(CARS.map((c) => [c.id, c.defaultPaint])),
   upgrades: Object.fromEntries(CARS.map((c) => [c.id, noUpgrades()])),
   records: {},
-  stats: { races: 0, wins: 0, distance: 0, gravSwitches: 0, driftTime: 0, jumps: 0, hits: 0, boosts: 0 },
+  stats: { races: 0, wins: 0, distance: 0, gravSwitches: 0, driftTime: 0, jumps: 0, hits: 0, boosts: 0, coins: 0, nearMisses: 0, wheelieTime: 0, bikeWins: 0 },
   achievements: [],
   settings: {
     master: 0.8, music: 0.5, sfx: 0.8, engine: 0.6,
-    quality: defaultQuality(), fps: 60, renderScale: 1, autoPerf: true,
+    quality: defaultQuality(), fps: isTouchDevice() ? 60 : 0, renderScale: 1, autoPerf: true,
     touch: 'auto', touchSize: 1, showFps: false, shake: true, voice: true,
+    steerMode: 'buttons', tiltSens: 1, tiltInvert: false, autoGas: isTouchDevice(), vibrate: true, ghost: true, camera: 'near',
   },
 });
 
@@ -57,7 +65,7 @@ export function loadSave(): SaveData {
       stats: { ...d.stats, ...(p.stats ?? {}) },
       // one-time: phones/tablets saved before the performance fix get the light preset
       settings: { ...d.settings, ...(p.settings ?? {}), ...(isTouchDevice() && !p.settings?.autoPerf ? { quality: 'LOW' as QualityLevel, renderScale: 1, autoPerf: true } : {}) },
-      unlockedCars: p.unlockedCars?.length ? p.unlockedCars : d.unlockedCars,
+      unlockedCars: [...new Set([...FREE_VEHICLES, ...(p.unlockedCars ?? [])])],
       unlockedTracks: p.unlockedTracks?.length ? p.unlockedTracks : d.unlockedTracks,
       achievements: p.achievements ?? [],
     };
@@ -95,13 +103,19 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'drift', name: 'SIDEWAYS', desc: 'Drift for 30 seconds in total', check: (s) => s.stats.driftTime >= 30 },
   { id: 'air', name: 'AIR TIME', desc: 'Jump 25 times', check: (s) => s.stats.jumps >= 25 },
   { id: 'record', name: 'RECORD BREAKER', desc: 'Set a Time Trial record', check: (s) => Object.values(s.records).some((r) => r.bestTime != null) },
-  { id: 'collector', name: 'COLLECTOR', desc: 'Own 3 vehicles', check: (s) => s.unlockedCars.length >= 3 },
+  { id: 'collector', name: 'COLLECTOR', desc: 'Buy 2 vehicles', check: (s) => s.unlockedCars.length >= FREE_VEHICLES.length + 2 },
   { id: 'gold', name: 'PRECISION', desc: 'Earn a Gold medal in Gravity Challenge', check: (s) => Object.values(s.records).some((r) => r.medal === 'GOLD') },
   { id: 'lvl5', name: 'VETERAN', desc: 'Reach player level 5', check: (s) => levelInfo(s.xp).level >= 5 },
   { id: 'tuned', name: 'FULLY TUNED', desc: 'Max out any upgrade', check: (s) => Object.values(s.upgrades).some((u) => Object.values(u).some((v) => v >= 5)) },
   { id: 'drifter', name: 'DRIFT KING', desc: 'Earn a Gold medal in Drift Challenge', check: (_s, r) => r?.event?.kind === 'drift' && r.event.outcome === 'GOLD' },
   { id: 'stuntman', name: 'STUNT DOUBLE', desc: 'Earn a Gold medal in Stunt Arena', check: (_s, r) => r?.event?.kind === 'stunt' && r.event.outcome === 'GOLD' },
   { id: 'ghost', name: 'GHOST', desc: 'Escape the police', check: (_s, r) => r?.event?.kind === 'police' && r.event.outcome === 'ESCAPED' },
+  { id: 'biker', name: 'TWO WHEELS', desc: 'Win a Quick Race on a bike', check: (s) => s.stats.bikeWins >= 1 },
+  { id: 'wheelie', name: 'WHEELIE KING', desc: 'Hold wheelies for 30 seconds in total', check: (s) => s.stats.wheelieTime >= 30 },
+  { id: 'coins', name: 'COIN HUNTER', desc: 'Collect 300 coins', check: (s) => s.stats.coins >= 300 },
+  { id: 'needle', name: 'THREAD THE NEEDLE', desc: 'Get 8 near misses in one race', check: (_s, r) => !!r && r.nearMisses >= 8 },
+  { id: 'ghostrun', name: 'GHOST BUSTER', desc: 'Beat your own ghost in a Time Trial', check: (_s, r) => !!r?.ghostBeaten },
+  { id: 'fleet', name: 'BIKE GANG', desc: 'Own 3 bikes', check: (s) => s.unlockedCars.filter(isBike).length >= 3 },
   { id: 'allsurf', name: 'EVERY ANGLE', desc: 'Drive on all four surfaces in one race', check: (_s, r) => !!r && r.surfaces >= 4 },
 ];
 
@@ -111,8 +125,10 @@ export interface Rewards { credits: number; xp: number; lines: [string, number][
 export function computeRewards(sum: RaceSummary): { credits: number; xp: number; lines: [string, number][] } {
   const lines: [string, number][] = [];
   let credits = 0, xp = 0;
+  const coinLine = () => { if (sum.coins > 0) { const c = sum.coins * COIN_VALUE; lines.push([`Coins x${sum.coins}`, c]); credits += c; } };
   if (sum.event) {
     for (const [k, v] of sum.event.rewards) { lines.push([k, v]); credits += v; }
+    coinLine();
     return { credits, xp: sum.event.xp, lines };
   }
   if (sum.mode === 'quick') {
@@ -137,6 +153,7 @@ export function computeRewards(sum: RaceSummary): { credits: number; xp: number;
     lines.push([`Distance ${km.toFixed(1)} km`, c]);
     credits += c; xp += Math.min(120, Math.round(km * 25));
   }
+  coinLine();
   if (sum.mode !== 'free') {
     const clean = Math.max(0, 100 - sum.hits * 30 - sum.falls * 50);
     if (clean > 0) { lines.push(['Clean driving', clean]); credits += clean; }

@@ -69,5 +69,9 @@ export type RaceEvent =
   | { type: 'respawn'; racer: number }
   | { type: 'gate'; racer: number; ok: boolean; precision: number }
   | { type: 'ev'; text: string; kind: 'good' | 'bad' | 'info'; sfx?: string }
+  | { type: 'coin'; racer: number; n: number }
+  | { type: 'near'; racer: number; combo: number }
+  | { type: 'slip'; racer: number }
+  | { type: 'wheelie'; racer: number; time: number }
   | { type: 'go' }
   | { type: 'count'; n: number };

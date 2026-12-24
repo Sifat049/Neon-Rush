@@ -50,6 +50,24 @@ export function synthEngine() {
   }
   return normalize(a, 0.55);
 }
+export function synthCoin() {
+  const a = buf(0.22);
+  for (let i = 0; i < a.length; i++) {
+    const t = i / SR, f = t < 0.055 ? 988 : 1319; // two quick notes
+    a[i] = (Math.sin(TAU * f * t) + 0.35 * Math.sin(TAU * f * 2 * t)) * Math.min(1, t / 0.004) * Math.exp(-Math.max(0, t - 0.05) * 16);
+  }
+  return normalize(a, 0.5);
+}
+export function synthNear() {
+  const r = prng(23); const a = buf(0.4);
+  let lp = 0;
+  for (let i = 0; i < a.length; i++) {
+    const t = i / SR, x = (t - 0.14) / 0.1;
+    lp += (r() * 2 - 1 - lp) * 0.28;
+    a[i] = (lp * 1.4 + 0.25 * Math.sin(TAU * (720 - 900 * t) * t)) * Math.exp(-x * x); // whoosh past the ear
+  }
+  return normalize(a, 0.75);
+}
 export function synthBoost() {
   const r = prng(11); const a = buf(1.3);
   let lp = 0;

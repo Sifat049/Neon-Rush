@@ -21,11 +21,13 @@ export const Particles = forwardRef<ParticleApi, { max: number }>(function Parti
       uniforms: { uScale: { value: 400 } },
       vertexShader: `attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA; uniform float uScale;
         void main(){ vC = color; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aSize * uScale / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; float a = pow(clamp(1.0 - r, 0.0, 1.0), 1.6) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC * a, a); #include <colorspace_fragment> }`,
+      fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; float a = pow(clamp(1.0 - r, 0.0, 1.0), 1.6) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC * a, a);
+#include <colorspace_fragment>
+}`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
     });
     const points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
+    points.frustumCulled = false; points.renderOrder = 4; // after the see-through road
     return { geo, pos, col, size, alpha, vel, life, maxLife, base, mat, points, head: 0 };
   }, [max]);
   useEffect(() => () => { data.geo.dispose(); data.mat.dispose(); }, [data]);

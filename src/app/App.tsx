@@ -3,6 +3,7 @@ import { GameCanvas } from '../scenes/GameCanvas';
 import { useGame } from '../store/gameStore';
 import { isTouchDevice } from '../store/saveData';
 import { audio } from '../game/audio/audio';
+import { setHaptics } from '../game/haptics';
 import { attachInput } from '../controls/input';
 import { toggleFullscreen } from './fullscreen';
 import { MainMenu } from '../ui/MainMenu';
@@ -33,6 +34,7 @@ export function App() {
   }, []);
 
   useEffect(() => { audio.setVolumes(settings); }, [settings.master, settings.music, settings.sfx, settings.engine]);
+  useEffect(() => { setHaptics(settings.vibrate); }, [settings.vibrate]);
 
   // music follows screen
   useEffect(() => {
@@ -44,6 +46,7 @@ export function App() {
   useEffect(() => attachInput({
     pause: () => { const g = useGame.getState(); if (g.screen === 'race') { if (g.paused && g.showSettingsInPause) g.closeSettings(); else g.setPaused(!g.paused); } },
     fullscreen: toggleFullscreen,
+    camera: () => { const g = useGame.getState(); if (g.screen === 'race') g.cycleCamera(); },
     restart: () => { const g = useGame.getState(); if (g.screen === 'race') g.restartRace(); },
   }), []);
 

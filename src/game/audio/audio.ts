@@ -2,7 +2,7 @@ import { Howl, Howler } from 'howler';
 import type { Settings } from '../../store/saveData';
 import * as S from './synth';
 
-type SfxName = 'boost' | 'crash' | 'gravity' | 'beep' | 'go' | 'victory' | 'pad' | 'jump' | 'land' | 'checkpoint' | 'fall' | 'scrape' | 'gateOk' | 'gateBad';
+type SfxName = 'boost' | 'crash' | 'gravity' | 'beep' | 'go' | 'victory' | 'pad' | 'jump' | 'land' | 'checkpoint' | 'fall' | 'scrape' | 'gateOk' | 'gateBad' | 'coin' | 'near';
 
 class AudioEngine {
   private started = false;
@@ -28,6 +28,7 @@ class AudioEngine {
       () => {
         this.sfx.land = mk(S.toWavUrl(S.synthLand())); this.sfx.checkpoint = mk(S.toWavUrl(S.synthCheckpoint())); this.sfx.fall = mk(S.toWavUrl(S.synthFall()));
         this.sfx.scrape = mk(S.toWavUrl(S.synthScrape())); this.sfx.gateOk = mk(S.toWavUrl(S.synthGateOk())); this.sfx.gateBad = mk(S.toWavUrl(S.synthGateBad()));
+        this.sfx.coin = mk(S.toWavUrl(S.synthCoin())); this.sfx.near = mk(S.toWavUrl(S.synthNear()));
       },
       () => { this.musicHowls.menu = mk(S.toWavUrl(S.synthMusic('menu')), { loop: true, volume: 0 }); this.applyMusic(); },
       () => { this.musicHowls.race = mk(S.toWavUrl(S.synthMusic('race')), { loop: true, volume: 0 }); this.applyMusic(); },
@@ -77,11 +78,11 @@ class AudioEngine {
     this.engine.volume(0, this.engineId);
   }
   /** speedFrac 0..~1.5, throttle 0..1 */
-  engineUpdate(speedFrac: number, throttle: number, boosting: boolean) {
+  engineUpdate(speedFrac: number, throttle: number, boosting: boolean, pitch = 1) {
     if (!this.engine || this.engineId == null) return;
     const rate = 0.55 + Math.min(1.7, speedFrac) * 1.05 + (boosting ? 0.25 : 0);
     const v = this.vol.master * this.vol.engine * (0.25 + 0.55 * throttle + 0.2 * Math.min(1, speedFrac)) * 0.55;
-    this.engine.rate(Math.min(3.4, rate), this.engineId);
+    this.engine.rate(Math.min(3.8, rate * pitch), this.engineId);
     this.engine.volume(v, this.engineId);
   }
   engineStop() {

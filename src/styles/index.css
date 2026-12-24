@@ -36,7 +36,15 @@ canvas { display: block; touch-action: none; outline: none; }
   border-radius: 14px;
 }
 .nr-title { background: linear-gradient(180deg,#fff 0%,#7ff3ff 45%,#ff2bd6 120%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(34,229,255,.55)); }
+.nr-row { display: flex; gap: .4rem; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.nr-row::-webkit-scrollbar { display: none; }
+.nr-row > * { flex-shrink: 0; white-space: nowrap; }
 .nr-scroll { overflow-y: auto; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #22e5ff33 transparent; }
+/* Low screens (phones in landscape): one swipeable row of track cards */
+@media (max-height: 520px) {
+  .nr-cards { display: flex !important; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; }
+  .nr-cards > * { flex: 0 0 min(15.5rem, 40vw); }
+}
 input[type=range] { accent-color: #22e5ff; touch-action: pan-x; }
 
 /* Phones held upright: ask the player to rotate (only coarse-pointer devices) */

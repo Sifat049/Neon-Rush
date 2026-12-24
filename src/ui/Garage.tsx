@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useGame } from '../store/gameStore';
 import { CARS, MAX_UPGRADE, PAINTS, UPGRADE_KEYS, UPGRADE_LABEL, effectiveStats, getCar, noUpgrades, statNorm, upgradeCost } from '../game/vehicles/cars';
 import { Credits, NeonButton, Panel, ScreenFrame, StatBar, fmtNum } from './primitives';
@@ -6,13 +7,15 @@ export function Garage() {
   const { save, go, garageTab, setGarageTab, previewCar, setPreview, buyCar, selectCar, setPaint, buyUpgrade } = useGame();
   const car = getCar(previewCar);
   const owned = save.unlockedCars.includes(car.id);
+  const [kind, setKind] = useState(car.kind);
+  const pickKind = (k: typeof kind) => { setKind(k); setPreview((CARS.find((c) => c.kind === k && c.id === save.selectedCar) ?? CARS.find((c) => c.kind === k)!).id); };
   const up = save.upgrades[car.id] ?? noUpgrades();
   const stats = effectiveStats(car, up);
   const baseStats = effectiveStats(car, noUpgrades());
   const paintIdx = save.paint[car.id] ?? car.defaultPaint;
   const tabs: ['vehicles' | 'paint' | 'upgrades', string][] = [['vehicles', 'Vehicles'], ['paint', 'Paint'], ['upgrades', 'Upgrades']];
   return (
-    <ScreenFrame title="GARAGE" subtitle="Drag the car to rotate" onBack={() => go('menu')} right={<Credits n={save.credits} />}>
+    <ScreenFrame title="GARAGE" subtitle="Drag to rotate" onBack={() => go('menu')} right={<Credits n={save.credits} />}>
       <div className="pointer-events-none flex h-full min-h-0 gap-3">
         {/* left: tabs + list */}
         <div className="pointer-events-none flex w-[min(21rem,44vw)] min-h-0 flex-col gap-2">
@@ -22,13 +25,17 @@ export function Garage() {
           <Panel className="nr-scroll min-h-0 flex-1 p-3">
             {garageTab === 'vehicles' && (
               <div className="grid gap-2">
-                {CARS.map((c) => {
+                <div className="grid grid-cols-2 gap-1.5">
+                  <NeonButton size="sm" variant={kind === 'car' ? 'magenta' : 'ghost'} active={kind === 'car'} onClick={() => pickKind('car')}>Cars</NeonButton>
+                  <NeonButton size="sm" variant={kind === 'bike' ? 'magenta' : 'ghost'} active={kind === 'bike'} onClick={() => pickKind('bike')}>Bikes</NeonButton>
+                </div>
+                {CARS.filter((c) => c.kind === kind).map((c) => {
                   const has = save.unlockedCars.includes(c.id);
                   return (
                     <button key={c.id} onClick={() => setPreview(c.id)} className={`rounded-lg border p-3 text-left transition ${previewCar === c.id ? 'border-cyan-300 bg-cyan-400/10 shadow-neon' : 'border-white/10 hover:border-cyan-400/40'}`}>
                       <div className="flex items-center justify-between">
                         <span className="font-display text-sm font-bold tracking-widest">{c.name}</span>
-                        {save.selectedCar === c.id ? <span className="text-[10px] text-lime-300">EQUIPPED</span> : has ? <span className="text-[10px] text-cyan-300">OWNED</span> : <span className="text-[10px] text-amber-300">🔒 {fmtNum(c.price)}</span>}
+                        {save.selectedCar === c.id ? <span className="text-[10px] text-lime-300">EQUIPPED</span> : has ? <span className="text-[10px] text-cyan-300">OWNED</span> : <span className="text-[10px] text-amber-300">◆ {fmtNum(c.price)}</span>}
                       </div>
                       <div className="text-[10px] tracking-widest text-cyan-100/60">{c.tagline}</div>
                     </button>
@@ -47,12 +54,12 @@ export function Garage() {
                     </button>
                   ))}
                 </div>
-                {!owned && <div className="mt-2 text-[10px] text-amber-300">Paint is saved even before you buy this car.</div>}
+                {!owned && <div className="mt-2 text-[10px] text-amber-300">Paint is saved even before you buy this vehicle.</div>}
               </div>
             )}
             {garageTab === 'upgrades' && (
               <div>
-                <div className="mb-2 text-[10px] tracking-[0.2em] text-cyan-100/60">UPGRADES · {car.name}{!owned && ' (buy the car first)'}</div>
+                <div className="mb-2 text-[10px] tracking-[0.2em] text-cyan-100/60">UPGRADES · {car.name}{!owned && ' (buy it first)'}</div>
                 {UPGRADE_KEYS.map((k) => {
                   const lvl = up[k];
                   const cost = upgradeCost(lvl);

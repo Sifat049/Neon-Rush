@@ -22,7 +22,7 @@ export function Profile() {
           <div className="mt-4 flex items-center justify-between"><span className="font-display text-xl font-black text-cyan-200">LEVEL {lvl.level}</span><span className="text-[11px] tracking-widest text-cyan-100/60">{lvl.into}/{lvl.need} XP</span></div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-fuchsia-400" style={{ width: `${lvl.pct * 100}%` }} /></div>
           <div className="mt-4 grid grid-cols-2 gap-2 text-[11px] tracking-widest text-cyan-100/80">
-            {[['RACES', save.stats.races], ['WINS', save.stats.wins], ['DISTANCE', (save.stats.distance / 1000).toFixed(1) + ' KM'], ['GRAVITY SWITCHES', save.stats.gravSwitches], ['DRIFT TIME', Math.round(save.stats.driftTime) + ' S'], ['JUMPS', save.stats.jumps]].map(([k, v]) => (
+            {[['RACES', save.stats.races], ['WINS', save.stats.wins], ['DISTANCE', (save.stats.distance / 1000).toFixed(1) + ' KM'], ['GRAVITY SWITCHES', save.stats.gravSwitches], ['DRIFT TIME', Math.round(save.stats.driftTime) + ' S'], ['JUMPS', save.stats.jumps], ['COINS', save.stats.coins], ['NEAR MISSES', save.stats.nearMisses], ['WHEELIE TIME', Math.round(save.stats.wheelieTime) + ' S'], ['BIKE WINS', save.stats.bikeWins]].map(([k, v]) => (
               <div key={String(k)} className="rounded bg-white/5 p-2"><div className="text-[9px] text-cyan-100/50">{k}</div><div className="font-display text-base text-cyan-50">{typeof v === 'number' ? fmtNum(v) : v}</div></div>
             ))}
           </div>

@@ -216,7 +216,9 @@ export function createGlowMaterial(color: string, intensity = 1) {
     uniforms: { uColor: { value: new THREE.Color(color) }, uI: { value: intensity } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: /* glsl */ `uniform vec3 uColor; uniform float uI; varying vec2 vUv;
-      void main(){ float r = length(vUv - 0.5) * 2.0; float a = pow(clamp(1.0 - r, 0.0, 1.0), 2.2) * uI; gl_FragColor = vec4(uColor * a * 2.0, a); #include <colorspace_fragment> }`,
+      void main(){ float r = length(vUv - 0.5) * 2.0; float a = pow(clamp(1.0 - r, 0.0, 1.0), 2.2) * uI; gl_FragColor = vec4(uColor * a * 2.0, a);
+#include <colorspace_fragment>
+}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
 }
